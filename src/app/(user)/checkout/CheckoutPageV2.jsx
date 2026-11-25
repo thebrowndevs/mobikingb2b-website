@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -80,6 +80,7 @@ export default function CheckoutPageV2() {
   // Limits, Gateway Settings & Generic Modal
   const [minOrderLimit, setMinOrderLimit] = useState(0);
   const [minQuotationLimit, setMinQuotationLimit] = useState(0);
+  const [minQuotationQty, setMinQuotationQty] = useState(0);
   const [enableRazorpay, setEnableRazorpay] = useState(true);
   const [enablePhonepe, setEnablePhonepe] = useState(true);
   const [enableHdfc, setEnableHdfc] = useState(false);
@@ -129,6 +130,7 @@ export default function CheckoutPageV2() {
         if (response.data?.success) {
           setMinOrderLimit(response.data.data.minOrderLimit || 0);
           setMinQuotationLimit(response.data.data.minQuotationLimit || 0);
+          setMinQuotationQty(response.data.data.minQuotationQty || 0);
           const rz = response.data.data.enableRazorpay ?? true;
           const pp = response.data.data.enablePhonepe ?? true;
           const hd = response.data.data.enableHdfc ?? false;
@@ -152,6 +154,18 @@ export default function CheckoutPageV2() {
   }, []);
 
   const smallerLimit = Math.min(minOrderLimit, minQuotationLimit);
+
+  const totalCartQty = useMemo(() => {
+    return processedCartItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  }, [processedCartItems]);
+
+  const isQuotationEligible = useMemo(() => {
+    if (!limitsLoaded) return false;
+    if (minQuotationLimit <= 0 && minQuotationQty <= 0) return true;
+    const meetsAmount = minQuotationLimit > 0 && subtotal >= minQuotationLimit;
+    const meetsQty = minQuotationQty > 0 && totalCartQty >= minQuotationQty;
+    return meetsAmount || meetsQty;
+  }, [limitsLoaded, minQuotationLimit, minQuotationQty, subtotal, totalCartQty]);
 
   const handleRemoveCartItem = async (productId, variantId, quantity) => {
     if (!accessToken) return;
@@ -392,12 +406,15 @@ export default function CheckoutPageV2() {
   };
 
   const handleRaiseQuotation = async () => {
-    if (minQuotationLimit > 0 && subtotal < minQuotationLimit) {
+    if (!isQuotationEligible) {
+      const parts = [];
+      if (minQuotationLimit > 0) parts.push(`subtotal of at least ₹${minQuotationLimit.toLocaleString()}`);
+      if (minQuotationQty > 0) parts.push(`at least ${minQuotationQty} total units in cart`);
       setModalConfig({
-        title: "Minimum Value Required for Order Request",
-        message: "To submit an Order Request, your cart subtotal must be of at least:",
-        highlightText: `₹${minQuotationLimit.toLocaleString()}`,
-        additionalMessage: `Current subtotal is ₹${subtotal.toLocaleString()}.`,
+        title: "Minimum Requirement for Order Request",
+        message: "To submit an Order Request, your cart must meet:",
+        highlightText: parts.join(" OR "),
+        additionalMessage: `Current subtotal: ₹${subtotal.toLocaleString()} | Total cart qty: ${totalCartQty} units.`,
         actionText: "Add More Items",
         onAction: () => {
           setModalConfig(null);
@@ -904,11 +921,7 @@ export default function CheckoutPageV2() {
                   <div className="flex justify-between items-center font-medium">
                     <div>
                       <p className="text-gray-700">Delivery Charge</p>
-                      {totalVolumetricWeight > 0 && (
-                        <p className="text-[11px] text-gray-400 font-normal">
-                          Volumetric Wt: {totalVolumetricWeight} kg
-                        </p>
-                      )}
+                      
                     </div>
                     <p className="text-gray-900 font-semibold">₹{deliveryCharge.toLocaleString()}</p>
                   </div>
@@ -927,12 +940,14 @@ export default function CheckoutPageV2() {
                 <p>₹{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex gap-2.5 text-xs text-slate-500">
-                <Info size={16} className="text-[#ED1C24] shrink-0 mt-0.5" />
-                <p>
-                  This is a B2B order request. No payment is charged now. Mobiking admins will review stock availability, final pricing, and shipping logistics to process your order request.
-                </p>
-              </div>
+              {!coupon && isQuotationEligible && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex gap-2.5 text-xs text-slate-500">
+                  <Info size={16} className="text-[#ED1C24] shrink-0 mt-0.5" />
+                  <p>
+                    This is a B2B order request. No payment is charged now. Mobiking admins will review stock availability, final pricing, and shipping logistics to process your order request.
+                  </p>
+                </div>
+              )}
 
               <div className="space-y-3">
                 <Button
@@ -955,7 +970,7 @@ export default function CheckoutPageV2() {
                 </Button>
 
                 {
-                  !coupon &&
+                  !coupon && isQuotationEligible &&
                   <Button
                     onClick={handleRaiseQuotation}
                     variant="secondary"

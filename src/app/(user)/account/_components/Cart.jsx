@@ -33,7 +33,7 @@ export default function Cart() {
           name: product.fullName || "Unnamed Product",
           image: product.images?.[0] || "/placeholder.png",
           slug: product.slug,
-          appliedSlab: item.appliedSlab?.quantity || 60,
+          appliedSlab: item.appliedSlab?.quantity || 1,
           totalQty: 0,
           totalValue: 0,
           items: []

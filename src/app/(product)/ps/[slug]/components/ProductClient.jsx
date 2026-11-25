@@ -22,7 +22,7 @@ import { getRelatedProductsBySlug } from "@/lib/services/operations/HomeApi";
 export default function ProductClient({ product }) {
     const [currentImage, setCurrentImage] = useState(0);
     const [selectedVariantId, setSelectedVariantId] = useState("");
-    const [qty, setQty] = useState(60);
+    const [qty, setQty] = useState(product?.moq || 1);
     const [isActionLoading, setIsActionLoading] = useState(false);
 
     const { user, accessToken, setUser, setLoginOpen } = useAuth();
@@ -32,6 +32,7 @@ export default function ProductClient({ product }) {
         if (product?.variants && product.variants.length > 0) {
             setSelectedVariantId(product.variants[0]._id);
         }
+        setQty(product?.moq || 1);
     }, [product]);
 
     const activeVariant = useMemo(() => {
@@ -78,7 +79,7 @@ export default function ProductClient({ product }) {
             if (response?.user) {
                 setUser(response.user);
                 toast.success(`Successfully added ${quantityToAdd} units of "${activeVariant.name}" to cart.`);
-                setQty(60); // Reset quantity spinner
+                setQty(product?.moq || 1); // Reset quantity spinner
             }
         } catch (error) {
             console.error("Add to cart error:", error);
@@ -354,7 +355,7 @@ export default function ProductClient({ product }) {
                                             Select Quantity for "{activeVariant.name}"
                                         </p>
                                         <p className="text-xs text-slate-500 mt-0.5">
-                                            MOQ: {product.moq || 60} units | Max order: 4,000 units
+                                            MOQ: {product.moq || 1} units | Max order: 4,000 units
                                         </p>
                                     </div>
 

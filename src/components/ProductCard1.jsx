@@ -208,7 +208,7 @@ export default function ProductCard1({ product, badge, discount }) {
             )}
           </p>
           <div className="flex items-center justify-between w-full text-[11px] text-gray-500 font-semibold">
-            <span>MOQ: {product.moq || 60} units</span>
+            <span>MOQ: {product.moq || 1} units</span>
             {variantEntries.length > 0 && (
               <span className="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold capitalize">
                 {variantEntries.length} {variantEntries.length === 1 ? "variant" : "variants"}
