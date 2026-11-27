@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
     Sheet,
     SheetContent,
@@ -39,6 +39,10 @@ export default function ViewQueryDetails({ query, open, setIsOpen }) {
     const [reviewText, setReviewText] = useState("");
     const [submittingRating, setSubmittingRating] = useState(false);
 
+    useEffect(() => {
+        setSelectedQuery(query);
+    }, [query]);
+
     const refreshInState = (upd) => {
         setSelectedQuery(upd);
     };
@@ -54,11 +58,11 @@ export default function ViewQueryDetails({ query, open, setIsOpen }) {
     );
 
     const ReplyBubble = ({ reply }) => {
-        const mine = reply.messagedBy._id === user?._id;
+        const mine = reply.messagedBy?._id === user?._id;
         return (
             <div className={`max-w-[85%] p-3 rounded-lg text-sm flex flex-col ${mine ? "ml-auto bg-primary text-white" : "mr-auto bg-gray-100"}`}>
                 <span className="font-medium text-xs mb-1">
-                    {reply.messagedBy.name} ({reply.messagedBy.role})
+                    {reply.messagedBy?.name || "Support"} ({reply.messagedBy?.role || "admin"})
                 </span>
                 <span>{reply.message}</span>
                 <span className="text-[10px] opacity-60 text-right">

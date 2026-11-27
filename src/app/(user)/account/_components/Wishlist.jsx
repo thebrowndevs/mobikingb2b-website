@@ -38,22 +38,51 @@ export default function Wishlist() {
     }
   };
 
+  const getWishlistPriceText = (item) => {
+    if (item.minPrice !== undefined && item.maxPrice !== undefined) {
+      return item.minPrice === item.maxPrice
+        ? `₹${Number(item.minPrice).toLocaleString()}`
+        : `₹${Number(item.minPrice).toLocaleString()} - ₹${Number(item.maxPrice).toLocaleString()}`;
+    }
+    const slabs = item.sellingPrice?.slabs || [];
+    const fallbackPrice = slabs.length > 0
+      ? slabs[0].price
+      : (item.sellingPrice?.[0]?.price || item.basePrice || 0);
+    return `₹${Number(fallbackPrice).toLocaleString()}`;
+  };
+
   const handleAddToCart = async (product) => {
     if (loadingProductId || !accessToken) return;
 
-    // This "default variant" strategy is the correct approach for this UI.
-    // It correctly uses the `variants` object from your API response.
-    const defaultVariantName = Object.keys(product.variants || {})[0];
-    if (!defaultVariantName) {
+    const raw = product.variants;
+    let variantId = null;
+    let variantName = null;
+
+    if (Array.isArray(raw) && raw.length > 0) {
+      const firstObj = raw.find((v) => typeof v === "object" && v !== null && (v.availableStock ?? v.totalStock ?? 0) > 0)
+        || (typeof raw[0] === "object" && raw[0] !== null ? raw[0] : null);
+      if (firstObj) {
+        variantId = firstObj._id;
+        variantName = firstObj.name;
+      } else {
+        variantId = raw[0];
+      }
+    } else if (raw && typeof raw === "object") {
+      variantName = Object.keys(raw)[0];
+    }
+
+    if (!variantId && !variantName) {
       console.error("Product has no variants to add to cart.");
       return;
     }
 
     setLoadingProductId(product._id);
     const body = {
-      productId: product._id,
-      cartId: user?.cart?._id,
-      variantName: defaultVariantName,
+      items: [{
+        productId: product._id,
+        ...(variantId ? { variantId } : { variantName }),
+        quantity: product.moq || 1
+      }]
     };
 
     try {
@@ -83,8 +112,7 @@ export default function Wishlist() {
       {wishlistItems.length > 0 ? (
         <div className="space-y-6">
           {wishlistItems.map((item) => {
-            // This correctly extracts the price from the nested array in your API response
-            const price = item.sellingPrice?.[0]?.price || 0;
+            const priceText = getWishlistPriceText(item);
             const isLoading = loadingProductId === item._id;
 
             return (
@@ -111,7 +139,7 @@ export default function Wishlist() {
                       </h2>
                     </Link>
                     <p className="text-xl font-bold text-gray-800 mt-2">
-                      ₹{price.toLocaleString()}
+                      {priceText}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 mt-4">

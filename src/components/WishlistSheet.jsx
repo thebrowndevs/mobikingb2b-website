@@ -50,31 +50,68 @@ export default function WishlistSheet({ isOpen, onClose }) {
     }
   };
 
+  const getWishlistPriceText = (item) => {
+    if (item.minPrice !== undefined && item.maxPrice !== undefined) {
+      return item.minPrice === item.maxPrice
+        ? `₹${Number(item.minPrice).toLocaleString()}`
+        : `₹${Number(item.minPrice).toLocaleString()} - ₹${Number(item.maxPrice).toLocaleString()}`;
+    }
+    const slabs = item.sellingPrice?.slabs || [];
+    const fallbackPrice = slabs.length > 0
+      ? slabs[0].price
+      : (item.sellingPrice?.[item.sellingPrice?.length - 1]?.price || item.basePrice || 0);
+    return `₹${Number(fallbackPrice).toLocaleString()}`;
+  };
+
+  const getDefaultVariantInfo = (item) => {
+    const raw = item.variants;
+    if (Array.isArray(raw)) {
+      if (raw.length === 0) return { variantId: null, variantName: null, inStock: Number(item.availableStock ?? item.totalStock ?? 0) > 0 };
+      const firstObj = raw.find((v) => typeof v === "object" && v !== null && (v.availableStock ?? v.totalStock ?? 0) > 0)
+        || (typeof raw[0] === "object" && raw[0] !== null ? raw[0] : null);
+      if (firstObj) {
+        return {
+          variantId: firstObj._id,
+          variantName: firstObj.name || null,
+          inStock: Number(firstObj.availableStock ?? firstObj.totalStock ?? 0) > 0
+        };
+      }
+      return {
+        variantId: raw[0],
+        variantName: null,
+        inStock: Number(item.availableStock ?? item.totalStock ?? 1) > 0
+      };
+    }
+    if (raw && typeof raw === "object") {
+      const keys = Object.keys(raw);
+      if (keys.length === 0) return { variantId: null, variantName: null, inStock: false };
+      const firstAvail = keys.find((k) => raw[k] > 0) || keys[0];
+      return { variantId: null, variantName: firstAvail, inStock: raw[firstAvail] > 0 };
+    }
+    return { variantId: null, variantName: null, inStock: false };
+  };
+
   const handleAddToCart = async (product) => {
     if (loadingProductId || !accessToken) return;
-    const variants = product.variants || {};
-    const variantKeys = Object.keys(variants);
+    const { variantId, variantName, inStock } = getDefaultVariantInfo(product);
 
-    if (variantKeys.length === 0) {
+    if (!variantId && !variantName) {
       toast.error("This product is currently unavailable.");
       return;
     }
 
-    // Logic to find first available variant
-    const firstAvailableVariant =
-      variantKeys.find((key) => variants[key] > 0) || variantKeys[0];
-    const isProductInStock = variants[firstAvailableVariant] > 0;
-
-    if (!isProductInStock) {
+    if (!inStock) {
       toast.error("This product is currently out of stock.");
       return;
     }
 
     setLoadingProductId(product._id);
     const body = {
-      productId: product._id,
-      cartId: user?.cart?._id,
-      variantName: firstAvailableVariant,
+      items: [{
+        productId: product._id,
+        ...(variantId ? { variantId } : { variantName }),
+        quantity: product.moq || 1
+      }]
     };
 
     try {
@@ -82,10 +119,10 @@ export default function WishlistSheet({ isOpen, onClose }) {
       if (response?.user) {
         setUser(response.user);
         localStorage.setItem("user", JSON.stringify(response.user));
-        // toast.success(`${product.fullName} added to cart!`);
+        toast.success(`Added to cart!`);
       }
     } catch (error) {
-      toast.error("Failed to add item to cart.");
+      toast.error(error?.response?.data?.message || "Failed to add item to cart.");
       console.error("Failed to add to cart from wishlist:", error);
     } finally {
       setLoadingProductId(null);
@@ -119,12 +156,9 @@ export default function WishlistSheet({ isOpen, onClose }) {
     return (
       <div className="space-y-6">
         {wishlistItems.map((item, idx) => {
-          const price = item.sellingPrice?.[item.sellingPrice?.length - 1]?.price || 0;
+          const priceText = getWishlistPriceText(item);
           const isLoading = loadingProductId === item._id;
-          const variants = item.variants || {};
-          const variantKeys = Object.keys(variants);
-          const defaultVariantName =
-            variantKeys.length > 0 ? variantKeys[0] : null;
+          const { variantName: defaultVariantName } = getDefaultVariantInfo(item);
 
           return (
             <div
@@ -151,7 +185,7 @@ export default function WishlistSheet({ isOpen, onClose }) {
                     </p>
                   )}
                   <p className="text-lg font-bold text-gray-800 mt-1">
-                    ₹{price.toLocaleString()}
+                    {priceText}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 mt-2">
