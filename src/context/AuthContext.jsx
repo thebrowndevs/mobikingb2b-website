@@ -14,6 +14,39 @@ import HomeBanners from './../components/layout/Banner';
 
 const AuthContext = createContext(null);
 
+let refreshInFlightPromise = null;
+
+const isTokenValid = (token, bufferSeconds = 60) => {
+  if (!token) return false;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (!payload?.exp) return false;
+    return payload.exp > Math.floor(Date.now() / 1000) + bufferSeconds;
+  } catch {
+    return false;
+  }
+};
+
+const safeRefreshToken = async (tokenToUse) => {
+  if (!refreshInFlightPromise) {
+    refreshInFlightPromise = (async () => {
+      try {
+        return await refreshTokenApi(tokenToUse);
+      } catch (err) {
+        // Another tab/request may have already rotated refreshToken in localStorage
+        const latestStored = localStorage.getItem("refreshToken");
+        if (latestStored && latestStored !== tokenToUse) {
+          return await refreshTokenApi(latestStored);
+        }
+        throw err;
+      } finally {
+        refreshInFlightPromise = null;
+      }
+    })();
+  }
+  return refreshInFlightPromise;
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [accessToken, setAccessToken] = useState(null);
@@ -45,6 +78,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const initializeAndValidateAuth = async () => {
       console.log("AuthProvider: Initializing and validating auth...");
+      const storedAccessToken = localStorage.getItem("accessToken");
       const storedRefreshToken = localStorage.getItem("refreshToken");
       const storedUser = localStorage.getItem("user");
 
@@ -56,11 +90,26 @@ export const AuthProvider = ({ children }) => {
         return;
       }
 
+      // If accessToken is still valid, restore session without rotating refreshToken on every page refresh
+      if (isTokenValid(storedAccessToken)) {
+        setAccessToken(storedAccessToken);
+        setRefreshToken(storedRefreshToken);
+        setUser(JSON.parse(storedUser));
+        setIsLoading(false);
+        try {
+          const status = await getOnboardingStatusApi(storedAccessToken);
+          setOnboardingStep(status.step);
+        } catch (err) {
+          console.error("Error fetching onboarding status in init:", err);
+        }
+        return;
+      }
+
       try {
         console.log(
           "AuthProvider: Found a token, attempting to validate by refreshing..."
         );
-        const response = await refreshTokenApi(storedRefreshToken);
+        const response = await safeRefreshToken(storedRefreshToken);
         const { accessToken: newAccessToken, refreshToken: newRefreshToken, updatedUser } =
           response;
 
@@ -84,15 +133,23 @@ export const AuthProvider = ({ children }) => {
           console.error("Error fetching onboarding status in init:", err);
         }
       } catch (error) {
-        console.error(
-          "AuthProvider: Initial token validation failed. Forcing logout.",
-          error
-        );
-        // Automatically log out with an error toast
-        _internalLogout({
-          message: "Your session has expired. Please log in again.",
-          type: "error",
-        });
+        const status = error?.response?.status;
+        if (status === 401 || status === 403) {
+          console.error(
+            "AuthProvider: Initial token validation failed. Forcing logout.",
+            error
+          );
+          _internalLogout({
+            message: "Your session has expired. Please log in again.",
+            type: "error",
+          });
+        } else {
+          // Transient network/abort error (e.g. rapid F5 mid-request): keep stored tokens intact
+          console.warn("AuthProvider: Non-auth error during token validation, keeping session.", error);
+          setAccessToken(storedAccessToken);
+          setRefreshToken(storedRefreshToken);
+          setUser(JSON.parse(storedUser));
+        }
       } finally {
         setIsLoading(false);
       }
@@ -111,7 +168,8 @@ export const AuthProvider = ({ children }) => {
     const refresh = async () => {
       console.log("AuthProvider (Interval): Refreshing access token...");
       try {
-        const response = await refreshTokenApi(refreshToken);
+        const currentRefresh = localStorage.getItem("refreshToken") || refreshToken;
+        const response = await safeRefreshToken(currentRefresh);
 
         // console.log("Refresh token response: ", response);
         if (!response) {
