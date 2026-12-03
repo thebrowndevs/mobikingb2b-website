@@ -41,6 +41,8 @@ import RaiseQueryButton from "@/components/RaiseQueryButton";
 import PartialReturnModal from "./PartialReturnModal";
 import PartialReturnHistoryDrawer from "./partial-return/PartialReturnHistoryDrawer";
 import ViewQueryDetails from "./ViewQueryDetails";
+import GSTBillDownload from "@/components/GSTBillDownload";
+import ProformaInvoiceDownload from "@/components/ProformaInvoiceDownload";
 
 const INITIAL_VISIBLE_ORDERS = 3;
 const STATUS_PROGRESS = [
@@ -248,7 +250,14 @@ export default function Orders() {
                         <span className="text-base font-bold text-slate-900">₹{order.orderAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                       
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2 justify-end">
+                        {order.status === "Delivered" && (
+                          <GSTBillDownload order={order} accessToken={accessToken} />
+                        )}
+                        {(Number(order.amountPaid || 0) > 0 || order.paymentStatus === "Paid") &&
+                          !["Cancelled", "Rejected", "Returned"].includes(order.status) && (
+                            <ProformaInvoiceDownload order={order} accessToken={accessToken} />
+                          )}
                         {order.scans?.length > 0 && (
                           <Button
                             variant="outline"

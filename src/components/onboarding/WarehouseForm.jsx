@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { addAddressApi } from "@/lib/services/operations/AddressApi";
+import { getOnboardingStatusApi } from "@/lib/services/operations/OnboardingApi";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2, Warehouse } from "lucide-react";
 import { toast } from "sonner";
 
 export default function WarehouseForm({ onCompleted }) {
-  const { accessToken, refreshOnboardingStatus } = useAuth();
+  const { user, accessToken, refreshOnboardingStatus } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
 
   // Address states
@@ -15,6 +16,51 @@ export default function WarehouseForm({ onCompleted }) {
   const [state, setState] = useState("");
   const [pinCode, setPinCode] = useState("");
   const [country, setCountry] = useState("India");
+
+  // Business address for "Same as Business Address" toggle
+  const [businessAddress, setBusinessAddress] = useState(user?.business?.regsiteredAddress || null);
+  const [sameAsBusiness, setSameAsBusiness] = useState(false);
+
+  useEffect(() => {
+    const fetchBusinessAddress = async () => {
+      if (!accessToken) return;
+      try {
+        const res = await getOnboardingStatusApi(accessToken);
+        if (res?.business?.regsiteredAddress) {
+          setBusinessAddress(res.business.regsiteredAddress);
+        }
+      } catch (err) {
+        console.error("Failed to fetch business address for warehouse form:", err);
+      }
+    };
+    fetchBusinessAddress();
+  }, [accessToken]);
+
+  const hasSavedBusinessAddress = Boolean(
+    businessAddress?.street?.trim() &&
+    businessAddress?.city?.trim() &&
+    businessAddress?.state?.trim() &&
+    businessAddress?.pinCode?.trim()
+  );
+
+  const handleSameAsBusinessToggle = (checked) => {
+    setSameAsBusiness(checked);
+    if (checked && hasSavedBusinessAddress) {
+      setStreet(businessAddress.street || "");
+      setStreet2(businessAddress.street2 || "");
+      setCity(businessAddress.city || "");
+      setState(businessAddress.state || "");
+      setPinCode(businessAddress.pinCode || "");
+      setCountry(businessAddress.country || "India");
+    } else if (!checked) {
+      setStreet("");
+      setStreet2("");
+      setCity("");
+      setState("");
+      setPinCode("");
+      setCountry("India");
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -66,6 +112,30 @@ export default function WarehouseForm({ onCompleted }) {
       </div>
 
       <div className="space-y-4">
+        {/* Same as Business Address Checkbox */}
+        {hasSavedBusinessAddress && (
+          <label
+            htmlFor="sameAsBusinessAddress"
+            className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 cursor-pointer select-none transition-colors"
+          >
+            <input
+              id="sameAsBusinessAddress"
+              type="checkbox"
+              checked={sameAsBusiness}
+              onChange={(e) => handleSameAsBusinessToggle(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
+            />
+            <div className="text-sm">
+              <span className="font-bold text-slate-800 block">Same as Business Address</span>
+              <span className="text-xs text-slate-500">
+                {[businessAddress.street, businessAddress.street2, businessAddress.city, businessAddress.state, businessAddress.pinCode]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+            </div>
+          </label>
+        )}
+
         {/* Street */}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="street" className="text-xs font-bold text-slate-500 uppercase tracking-wider">

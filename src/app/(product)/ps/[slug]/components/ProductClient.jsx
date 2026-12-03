@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -25,7 +26,8 @@ export default function ProductClient({ product }) {
     const [qty, setQty] = useState(product?.moq || 1);
     const [isActionLoading, setIsActionLoading] = useState(false);
 
-    const { user, accessToken, setUser, setLoginOpen } = useAuth();
+    const router = useRouter();
+    const { user, accessToken, setUser } = useAuth();
 
     // Default to first variant on load
     useEffect(() => {
@@ -51,7 +53,7 @@ export default function ProductClient({ product }) {
     const handleAddToCart = async () => {
         if (!accessToken) {
             toast.info("Please log in to update your cart.");
-            setLoginOpen(true);
+            router.push("/login");
             return;
         }
 

@@ -5,21 +5,26 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import ContextualTooltip from "./ContextualTooltip";
 
-export default function BusinessDetailsForm({ gstDetails, onCompleted }) {
-  const { accessToken, refreshOnboardingStatus } = useAuth();
+export default function BusinessDetailsForm({ gstDetails, onCompleted, onBasicReadyChange, saveAndExitRef }) {
+  const { user, accessToken, refreshOnboardingStatus } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
 
-  // Form states
-  const [businessName, setBusinessName] = useState(gstDetails?.tradeName || gstDetails?.legalName || "");
-  const [businessPhone, setBusinessPhone] = useState("");
-  const [businessEmail, setBusinessEmail] = useState("");
+  const existingBusiness = user?.business || {};
+  const existingAddr = existingBusiness?.regsiteredAddress || {};
 
-  const [street, setStreet] = useState(gstDetails?.principalAddress?.street || "");
-  const [street2, setStreet2] = useState(gstDetails?.principalAddress?.street2 || "");
-  const [city, setCity] = useState(gstDetails?.principalAddress?.city || "");
-  const [state, setState] = useState(gstDetails?.principalAddress?.state || "");
-  const [pinCode, setPinCode] = useState(gstDetails?.principalAddress?.pinCode || "");
-  const [country, setCountry] = useState("India");
+  // Form states (prefill from GST result or previously saved partial business profile)
+  const [businessName, setBusinessName] = useState(
+    gstDetails?.tradeName || gstDetails?.legalName || existingBusiness?.businessName || ""
+  );
+  const [businessPhone, setBusinessPhone] = useState(existingBusiness?.businessPhone || "");
+  const [businessEmail, setBusinessEmail] = useState(existingBusiness?.businessEmail || "");
+
+  const [street, setStreet] = useState(gstDetails?.principalAddress?.street || existingAddr?.street || "");
+  const [street2, setStreet2] = useState(gstDetails?.principalAddress?.street2 || existingAddr?.street2 || "");
+  const [city, setCity] = useState(gstDetails?.principalAddress?.city || existingAddr?.city || "");
+  const [state, setState] = useState(gstDetails?.principalAddress?.state || existingAddr?.state || "");
+  const [pinCode, setPinCode] = useState(gstDetails?.principalAddress?.pinCode || existingAddr?.pinCode || "");
+  const [country, setCountry] = useState(existingAddr?.country || "India");
 
   // Duplicate check for Business Name (Manual path only)
   const [isCheckingName, setIsCheckingName] = useState(false);
@@ -27,6 +32,66 @@ export default function BusinessDetailsForm({ gstDetails, onCompleted }) {
   const debounceRef = useRef(null);
 
   const isGstVerified = !!gstDetails;
+
+  // Notify parent when basic details (or GST verification) are ready so "Save & Exit" can appear
+  useEffect(() => {
+    if (typeof onBasicReadyChange === "function") {
+      onBasicReadyChange(Boolean(isGstVerified || businessName.trim().length > 0));
+    }
+  }, [isGstVerified, businessName, onBasicReadyChange]);
+
+  // Expose partial-save handler for the header "Save & Exit" button
+  useEffect(() => {
+    if (!saveAndExitRef) return;
+    saveAndExitRef.current = async () => {
+      if (!businessName.trim()) {
+        toast.error("Please enter your business name before exiting.");
+        return false;
+      }
+
+      const payload = {
+        businessName: businessName.trim(),
+        businessPhone: businessPhone.trim(),
+        businessEmail: businessEmail.trim(),
+        allowPartial: true,
+        registeredAddress: {
+          street: street.trim(),
+          street2: street2.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          pinCode: pinCode.trim(),
+          country: country.trim(),
+        },
+      };
+
+      if (isGstVerified) {
+        payload.gstNumber = gstDetails.gstin;
+        payload.gstData = gstDetails.rawSnapshot;
+      }
+
+      const res = await saveBusinessDetailsApi(payload, accessToken);
+      if (res) {
+        await refreshOnboardingStatus();
+        return true;
+      }
+      return false;
+    };
+  }, [
+    saveAndExitRef,
+    businessName,
+    businessPhone,
+    businessEmail,
+    street,
+    street2,
+    city,
+    state,
+    pinCode,
+    country,
+    isGstVerified,
+    gstDetails,
+    accessToken,
+    refreshOnboardingStatus,
+  ]);
 
   const handleNameChange = (e) => {
     if (isGstVerified) return; // Locked

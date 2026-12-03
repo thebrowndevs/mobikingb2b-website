@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,7 @@ export default function OnboardingWarehousePage() {
   const router = useRouter();
 
   return (
-    <OnboardingShell activeStep={3}>
+    <OnboardingShell activeStep={3} showSaveAndExit={true}>
       <WarehouseForm onCompleted={() => router.push("/onboarding/complete")} />
     </OnboardingShell>
   );

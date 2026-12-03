@@ -13,7 +13,10 @@ export default function ConditionalLayout({ children }) {
   const isIsolatedPage = pathname?.startsWith("/onboarding") || pathname === "/login" || pathname === "/register";
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated && onboardingStep !== null && onboardingStep < 2) {
+    // Only force redirect to /onboarding when basic business details are not saved yet (step 0).
+    // Step 1 users (basic business/GST saved, missing business/warehouse address) can surf & add to cart,
+    // while MyCart & /checkout still enforce onboardingStep === 2 before placing an order.
+    if (!isLoading && isAuthenticated && onboardingStep !== null && onboardingStep < 1) {
       const isStatic = pathname === "/about-us" || pathname === "/contact";
       if (!isIsolatedPage && !isStatic) {
         router.replace("/onboarding");

@@ -16,8 +16,51 @@ const {
   PLACE_CANCEL_REQUEST_API,
   PLACE_RETURN_REQUEST_API,
   PLACE_WARRANTY_REQUEST_API,
-  PLACE_PARTIAL_RETURN_REQUEST_API
+  PLACE_PARTIAL_RETURN_REQUEST_API,
+  ORDERS_BASE_API
 } = orderEndpoints;
+
+// Fetch pre-calculated GST Tax Invoice JSON from backend
+export const getOrderInvoiceDataApi = async (orderId, accessToken) => {
+  try {
+    const { data } = await apiConnector(
+      "GET",
+      `${ORDERS_BASE_API}/${orderId}/invoice-data`,
+      null,
+      {
+        Authorization: `Bearer ${accessToken}`,
+      }
+    );
+    return { success: true, data: data?.data };
+  } catch (error) {
+    console.error("API Error in getOrderInvoiceDataApi:", error);
+    return {
+      success: false,
+      error: error.response?.data?.message || error.message,
+    };
+  }
+};
+
+// Fetch pre-calculated Proforma Invoice (Payment Receipt) JSON from backend
+export const getOrderProformaDataApi = async (orderId, accessToken) => {
+  try {
+    const { data } = await apiConnector(
+      "GET",
+      `${ORDERS_BASE_API}/${orderId}/proforma-data`,
+      null,
+      {
+        Authorization: `Bearer ${accessToken}`,
+      }
+    );
+    return { success: true, data: data?.data };
+  } catch (error) {
+    console.error("API Error in getOrderProformaDataApi:", error);
+    return {
+      success: false,
+      error: error.response?.data?.message || error.message,
+    };
+  }
+};
 
 export const createCodOrder = async (orderDetails, accessToken) => {
   try {

@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
             <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 space-y-6">
                 <div className="flex flex-col items-center space-y-2">
                     <Link href="/">
-                        <Image src="/logo.webp" alt="logo" width={180} height={60} className="mb-4" />
+                        <Image src="/logo.png" alt="logo" width={180} height={60} className="mb-4" />
                     </Link>
                     <h1 className="text-2xl font-bold text-gray-900">Reset Password</h1>
                     <p className="text-sm text-gray-500 text-center">

@@ -77,6 +77,7 @@ export const orderEndpoints = {
   PLACE_PARTIAL_RETURN_REPLY_API: `${baseUrl}/orders/partial-return/reply`,
   GET_PARTIAL_RETURN_REQUEST_API: `${baseUrl}/orders/partial-return/requests`,
   GET_PARTIAL_RETURN_REQUESTS_BY_ORDER_API: `${baseUrl}/orders/partial-return/requests/order`,
+  ORDERS_BASE_API: `${baseUrl}/orders`,
 }
 
 export const profileEndpoints = {

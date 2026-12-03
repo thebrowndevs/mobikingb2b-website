@@ -105,7 +105,7 @@ export default function LoginDialog({ open, onOpenChange }) {
       <DialogContent className="lg:max-w-md w-full rounded-xl">
         <DialogHeader className="flex flex-col items-center justify-center">
           <Link href="/">
-            <Image src="/logo.webp" alt="logo" width={200} height={200} />
+            <Image src="/logo.png" alt="logo" width={200} height={200} />
           </Link>
           <DialogTitle className="text-lg font-bold text-center">
             {otpSent ? "Verify OTP" : "Login"}

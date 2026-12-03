@@ -1,7 +1,8 @@
-﻿'use client';
+'use client';
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import GstToggle from "@/components/onboarding/GstToggle";
 import GstLookupCard from "@/components/onboarding/GstLookupCard";
@@ -13,6 +14,7 @@ import { ArrowLeft } from "lucide-react";
 
 export default function OnboardingBusinessPage() {
   const router = useRouter();
+  const { user } = useAuth();
 
   // Onboarding internal flow state:
   // 1 -> choose GST or not
@@ -21,6 +23,35 @@ export default function OnboardingBusinessPage() {
   const [subStep, setSubStep] = useState(1);
   const [gstOption, setGstOption] = useState(null); // 'yes' | 'no'
   const [gstDetails, setGstDetails] = useState(null);
+  const [basicDetailsReady, setBasicDetailsReady] = useState(false);
+  const [isSavingAndExiting, setIsSavingAndExiting] = useState(false);
+  const saveAndExitRef = useRef(null);
+
+  // If user already saved partial business details and returned from checkout, jump straight to form
+  useEffect(() => {
+    if (user?.business?.active && !user?.business?.gstVerified && subStep === 1) {
+      setGstOption("no");
+      setSubStep(3);
+    }
+  }, [user, subStep]);
+
+  const handleSaveAndExit = async () => {
+    setIsSavingAndExiting(true);
+    try {
+      if (saveAndExitRef.current) {
+        const saved = await saveAndExitRef.current();
+        if (saved) {
+          router.push("/");
+        }
+      } else {
+        router.push("/");
+      }
+    } finally {
+      setIsSavingAndExiting(false);
+    }
+  };
+
+  const canSaveAndExit = subStep === 3 && (Boolean(gstDetails) || basicDetailsReady);
 
   const handleOptionSelect = (option) => {
     setGstOption(option);
@@ -53,7 +84,12 @@ export default function OnboardingBusinessPage() {
   };
 
   return (
-    <OnboardingShell activeStep={2}>
+    <OnboardingShell
+      activeStep={2}
+      showSaveAndExit={canSaveAndExit}
+      onSaveAndExit={handleSaveAndExit}
+      isSavingAndExiting={isSavingAndExiting}
+    >
       <div className="relative">
         {/* Back navigation button inside shell content */}
         {subStep > 1 && (
@@ -94,6 +130,8 @@ export default function OnboardingBusinessPage() {
                   <BusinessDetailsForm
                     gstDetails={gstDetails}
                     onCompleted={() => router.push("/onboarding/warehouse")}
+                    onBasicReadyChange={setBasicDetailsReady}
+                    saveAndExitRef={saveAndExitRef}
                   />
                 </div>
               </StepTransition>

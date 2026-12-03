@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "./ui/button";
 import { Heart, Loader2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -17,7 +18,8 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function ProductCard1({ product, badge, discount }) {
-  const { user, accessToken, setUser, setLoginOpen } = useAuth();
+  const router = useRouter();
+  const { user, accessToken, setUser } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isWishlistLoading, setIsWishlistLoading] = useState(false);
 
@@ -42,7 +44,7 @@ export default function ProductCard1({ product, badge, discount }) {
     e.stopPropagation();
 
     if (!accessToken) {
-      setLoginOpen(true);
+      router.push("/login");
       return;
     }
 
@@ -71,7 +73,7 @@ export default function ProductCard1({ product, badge, discount }) {
     e.preventDefault();
     e.stopPropagation();
     if (!accessToken) {
-      setLoginOpen(true);
+      router.push("/login");
       return;
     }
     if (!defaultVariantName || isLoading) return;
